@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>System design practice</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevLab</title>
 <meta name="claude:search" content="A system design practice canvas and simulator. Place servers, load balancers, caches, databases and queues, join them with arrows, run live traffic, break components and trace single requests. An explanation and design review below update automatically. Includes interview challenges with sample solutions. Dark blue and white diagram editor.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;600&display=swap">
 <style>
@@ -25,7 +25,7 @@ header select{background:#fff;color:#0b1f4b;max-width:100%}#brief{margin:8px 0 0
 #insp{padding:10px 12px;border-block:1px solid var(--line);background:var(--soft);min-height:66px}#insp .in{width:150px}#insp input[type=number]{width:84px}
 @media(max-width:640px){#work{grid-template-columns:minmax(0,1fr)}#pal{height:auto;min-height:0;display:flex;gap:6px;overflow-x:auto;border:0}#pal h3{display:none}#pal button{width:auto;flex:none;margin:0}#cv{height:420px}}
 </style>
-<header class="pad"><div class="row"><h1>System design practice</h1><select id="ch" aria-label="Challenge"></select></div><p id="brief"></p><div id="stats" aria-label="Live results"></div></header>
+<header class="pad"><div class="row"><h1>DevLab</h1><select id="ch" aria-label="Challenge"></select></div><p id="brief"></p><div id="stats" aria-label="Live results"></div></header>
 <div id="work"><div id="pal" aria-label="Components"></div><div><div id="tools" class="row">
 <button id="run"></button><label>Traffic <input type="range" id="rps" min="1" max="5" step=".05"><span id="rpsv"></span></label><label>Reads <input type="range" id="rd" min="0" max="100" step="5"><span id="rdv"></span></label>
 <button id="tr">Trace a read</button><button id="tw">Trace a write</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="tidy">Tidy</button><button id="sol">Show solution</button><button id="clr">Clear</button></div>
