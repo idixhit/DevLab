@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: system-design
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: system-design
+  template:
+    metadata:
+      labels:
+        app: system-design
+    spec:
+      containers:
+        - name: web
+          image: idixhit/system-design:v1 # put your Docker Hub username here
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+          livenessProbe:
+            httpGet: { path: /, port: 80 }
+            initialDelaySeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: system-design
+spec:
+  selector:
+    app: system-design
+  ports:
+    - port: 80
+      targetPort: 80

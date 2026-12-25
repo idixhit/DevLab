@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>System design practice</title>
+<meta name="claude:search" content="A system design practice canvas and simulator. Place servers, load balancers, caches, databases and queues, join them with arrows, run live traffic, break components and trace single requests. An explanation and design review below update automatically. Includes interview challenges with sample solutions. Dark blue and white diagram editor.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#0b1f4b,#e8edfb);--mut:light-dark(#4d5b7d,#a5b1d3);--line:light-dark(#ccd4e6,#2a3966);--card:light-dark(#fff,#111d42);--soft:light-dark(#eef1f8,#0d1735);--hot:light-dark(#d00d57,#ff5c98);--ok:light-dark(#1c57d9,#7ba6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}h2{font-size:26px}h3{font-size:18px}
+button,select,input{font:inherit;color:inherit}button,select,.in{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 12px}button{cursor:pointer}button:hover{border-color:var(--ok)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}.pad{padding-inline:max(16px,2.5vw)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<style>
+header{background:#0b1f4b;color:#fff;padding-block:16px}header .row{justify-content:space-between;gap:12px 24px}h1{font-size:clamp(26px,3.5vw,36px)}
+header select{background:#fff;color:#0b1f4b;max-width:100%}#brief{margin:8px 0 0;max-width:75ch;color:#d5def5}
+#stats{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:10px}#stats b{font:700 24px "Red Hat Display",sans-serif;margin-right:6px}#stats .bad b{color:#ff8db5}
+#work{display:grid;grid-template-columns:200px minmax(0,1fr)}#pal{background:var(--soft);height:0;min-height:100%;overflow:auto;padding:10px;border-right:1px solid var(--line)}
+#pal h3{font-size:14px;margin:12px 4px 4px;color:var(--mut)}#pal h3:first-child{margin-top:0}#pal button{width:100%;display:flex;gap:8px;align-items:center;padding:0 8px;margin-bottom:4px;font-size:14px;text-align:left;touch-action:pan-x pan-y}svg.i{width:22px;height:22px;flex:none}
+.i,.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#tools{padding:8px;border-bottom:1px solid var(--line)}#tools label{display:flex;align-items:center;gap:8px;font-size:14px}input[type=range]{accent-color:var(--hot);width:120px;height:44px}
+#cv{display:block;width:100%;height:539px;touch-action:none;background:var(--bg);user-select:none;-webkit-user-select:none}
+.n{cursor:grab}.n rect.b{fill:var(--card);stroke:var(--ink);stroke-width:1.5}.n.sel rect.b{stroke:var(--ok);stroke-width:3.5}.n.hot rect.b{stroke:var(--hot);stroke-width:3}.n.down{opacity:.5}.n text{fill:var(--ink);font-size:14px;font-weight:600}.n text.s{font-size:13px;font-weight:400;fill:var(--mut)}.n.hot text.s{fill:var(--hot);font-weight:600}.n .ic{stroke:var(--ink)}
+.port{fill:var(--ok);stroke:var(--card);stroke-width:2;cursor:crosshair}.e{fill:none;stroke:var(--mut);stroke-width:1.8}.e.as{stroke-dasharray:6 5}.e.sel{stroke:var(--ok);stroke-width:4}.hit{fill:none;stroke:transparent;stroke-width:20;cursor:pointer}.et{font-size:13px;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:5px;text-anchor:middle;pointer-events:none}
+#insp{padding:10px 12px;border-block:1px solid var(--line);background:var(--soft);min-height:66px}#insp .in{width:150px}#insp input[type=number]{width:84px}
+@media(max-width:640px){#work{grid-template-columns:minmax(0,1fr)}#pal{height:auto;min-height:0;display:flex;gap:6px;overflow-x:auto;border:0}#pal h3{display:none}#pal button{width:auto;flex:none;margin:0}#cv{height:420px}}
+</style>
+<header class="pad"><div class="row"><h1>System design practice</h1><select id="ch" aria-label="Challenge"></select></div><p id="brief"></p><div id="stats" aria-label="Live results"></div></header>
+<div id="work"><div id="pal" aria-label="Components"></div><div><div id="tools" class="row">
+<button id="run"></button><label>Traffic <input type="range" id="rps" min="1" max="5" step=".05"><span id="rpsv"></span></label><label>Reads <input type="range" id="rd" min="0" max="100" step="5"><span id="rdv"></span></label>
+<button id="tr">Trace a read</button><button id="tw">Trace a write</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="tidy">Tidy</button><button id="sol">Show solution</button><button id="clr">Clear</button></div>
+<svg id="cv" role="group" aria-label="Design canvas"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10z" fill="var(--mut)"/></marker><pattern id="gr" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="var(--line)" stroke-width=".5"/></pattern></defs><g id="vp"><rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#gr)"/><g id="es"></g><path id="tmp" class="e sel" style="pointer-events:none"/><g id="dots" style="pointer-events:none"></g><g id="ns"></g></g></svg></div></div>
+<div id="insp" class="row"></div>
+<style>
+main{padding-block:32px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:32px 48px;max-width:1300px;margin:auto}main p{margin:8px 0;max-width:70ch}main ol,main ul{padding-left:22px;margin:10px 0}main li{margin:7px 0;max-width:70ch}#chk,#rev{list-style:none;padding:0}#chk li::before{content:"○ "}#chk li.y::before{content:"● ";color:var(--ok)}#rev .x{color:var(--hot);font-weight:600}#log:not(:empty){border:2px solid var(--ok);border-radius:8px;padding:12px 12px 12px 36px}section+section{margin-top:28px}@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="pad"><div><section><h2>How this design works</h2><p id="sum"></p><ol id="log" aria-live="polite"></ol><ol id="flow"></ol></section><section><h2>What each part does</h2><ul id="roles"></ul></section></div>
+<div><section id="chs"><h2>Challenge checklist</h2><ul id="chk"></ul></section><section><h2>Design review</h2><ul id="rev"></ul></section><p style="color:var(--mut);font-size:14px">Capacities and latencies are typical teaching values, not vendor benchmarks. You can edit capacity on any component.</p></div></main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const DBI='M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0',SV='M4 4h16v7H4zM4 13h16v7H4zM7 7.5h1M7 16.5h1';
+// kind: [name, group, capacity per instance (req/s), latency ms, behaviour, icon, role]
+const K={
+client:['Client','Entry',1e9,30,'route','M3 4h18v12H3zM9 20h6M12 16v4','The browser or mobile app that starts every request.'],
+dns:['DNS','Entry',1e5,5,'route','M12 3a9 9 0 100 18 9 9 0 000-18M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18','Turns the domain name into the address of your entry point.'],
+cdn:['CDN','Entry',1e5,10,'route','M6 18a4 4 0 010-8 6 6 0 0111-1 4.500 4.500 0 011 9z','Keeps copies of content near users, so most static reads never reach your servers.'],
+waf:['Firewall','Entry',5e4,2,'route','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z','Filters malicious traffic before it reaches the system.'],
+lb:['Load balancer','Traffic',5e4,2,'route','M3 12h6M9 12l9-7M9 12h9M9 12l9 7M18 5h2M18 12h2M18 19h2','Spreads requests over healthy servers and skips the ones that are down.'],
+gw:['API gateway','Traffic',1e4,5,'route','M4 21V8l8-5 8 5v13M9 21v-8h6v8','Single front door that routes each API call to the right service.'],
+rl:['Rate limiter','Traffic',5e4,1,'route','M4 17a8 8 0 1116 0M12 17l4-6','Rejects requests above its limit to protect what sits behind it.'],
+web:['Web server','Compute',2000,15,'svc',SV,'Serves pages and passes dynamic calls onward.'],
+app:['App service','Compute',1000,40,'svc','M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9','Runs business logic. Stateless, so you scale it by adding instances.'],
+auth:['Auth service','Compute',3000,10,'svc','M6 11h12v10H6zM8 11V8a4 4 0 018 0v3','Checks who the user is and what they may do.'],
+fn:['Serverless','Compute',1e4,90,'svc','M13 2L5 14h6l-1 8 8-12h-6z','Runs code on demand and scales by itself, with some start-up delay.'],
+ws:['WebSocket server','Compute',5000,10,'svc','M4 8h14l-4-4M20 16H6l4 4','Holds open connections to push real-time updates.'],
+worker:['Worker','Compute',500,200,'svc','M12 8a4 4 0 100 8 4 4 0 000-8M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3','Takes slow jobs off a queue and does them in the background.'],
+cache:['Cache','Data',5e4,1,'cache','M4 5h16v14H4zM12 7l-3 5h6l-3 5','Holds hot data in memory, so repeated reads skip the database.'],
+sql:['SQL database','Data',2000,10,'store',DBI,'Source of truth with transactions. More instances here means shards.'],
+rep:['Read replica','Data',3000,8,'store',DBI,'Copy of the SQL database that takes reads. It can lag slightly behind.'],
+nosql:['NoSQL database','Data',1e4,6,'store','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','Key-based store that scales out easily, with looser consistency.'],
+search:['Search index','Data',3000,25,'store','M10 4a6 6 0 100 12 6 6 0 000-12M15 15l6 6','Answers full-text and filter queries that a database handles slowly.'],
+blob:['Object storage','Data',5000,50,'store','M4 6h16l-2 14H6zM4 6c0-3 16-3 16 0','Stores images, videos and files cheaply.'],
+dw:['Data warehouse','Data',5000,100,'store','M3 21V9l9-5 9 5v12zM8 21v-6M12 21v-9M16 21v-4','Collects events for reports and analytics, away from live traffic.'],
+q:['Message queue','Messaging',5e4,5,'queue','M3 7h4v10H3zM10 7h4v10h-4zM17 7h4v10h-4z','Buffers work so producers and consumers run at their own speed.'],
+topic:['Pub/sub topic','Messaging',5e4,5,'topic','M5 12h4M9 12l8-7M9 12h9M9 12l8 7M3 12h.1M20 5h.1M21 12h.1M20 19h.1','Copies every event to all of its subscribers.'],
+notif:['Notifications','Messaging',2000,50,'svc','M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4','Sends push, email or SMS messages.'],
+ext:['Third-party API','External',500,200,'svc','M9 7V3M15 7V3M6 7h12v5a6 6 0 01-12 0zM12 18v3','A provider outside your control, such as payments or maps.'],
+mon:['Monitoring','External',1e6,1,'mon','M3 12h4l3-8 4 16 3-8h4','Collects metrics and logs, and raises alerts.']};
+const HIT={cdn:.8,cache:.85},DATA=['sql','nosql','rep','search','blob'],ASY=['notif','dw','mon'],MGD=['client','dns','cdn','fn','blob','ext','mon','q','topic','notif','dw'];
+const C=[
+{n:'Free practice',b:'Build anything. Add components, then drag from a blue dot to another component to draw an arrow.',rps:500,rd:80,s:'client lb app*2 cache sql|client>lb lb>app app>cache app>sql'},
+{n:'URL shortener',b:'Users create short links and open them far more often. Keep redirects fast at 10,000 requests a second.',rps:10000,rd:95,ms:150,need:[['lb gw','Spread or route incoming traffic'],['cache','Cache popular links'],['nosql sql','Store the links']],s:'client lb app*20 cache*2 nosql*2 topic dw|client>lb lb>app app>cache app>nosql app>topic topic>dw'},
+{n:'News feed',b:'People scroll a feed and publish posts with photos. Fan-out to followers must not slow down posting.',rps:8000,rd:90,ms:200,need:[['cdn','Serve media near users'],['cache','Cache built feeds'],['blob','Store photos'],['q topic','Fan out in the background'],['worker fn','Process the fan-out']],s:'client cdn lb app*10 cache*2 nosql*2 blob*2 q worker*3|client>cdn client>lb cdn>blob lb>app app>cache app>nosql app>blob app>q q>worker worker>nosql'},
+{n:'Chat app',b:'Messages arrive in real time, are stored for history, and trigger a push when someone is offline.',rps:6000,rd:40,ms:150,need:[['ws','Hold live connections'],['nosql','Store message history'],['topic q','Pass messages between servers'],['notif','Push to offline users']],s:'client lb ws*3 auth*3 nosql*2 topic notif*3|client>lb lb>ws ws>auth ws>nosql ws>topic topic>notif'},
+{n:'Video streaming',b:'Creators upload video, it is converted to several qualities, and many viewers watch it.',rps:20000,rd:97,ms:200,need:[['cdn','Stream from the edge'],['blob','Store video files'],['q','Queue conversion jobs'],['worker','Convert video'],['sql nosql','Store video details']],s:'client cdn gw*3 app*16 cache*2 sql*2 blob*2 q worker*3|client>cdn client>gw cdn>blob gw>app app>cache app>sql app>blob app>q q>worker worker>blob'},
+{n:'Ride hailing',b:'Drivers send locations constantly while riders look for a nearby car and pay at the end.',rps:5000,rd:50,ms:250,need:[['gw lb','Route incoming calls'],['ws','Live location updates'],['cache','Keep locations in memory'],['sql nosql','Store trips'],['q topic','Handle payment in the background'],['ext','Payment provider']],s:'client gw*2 ws*2 app*4 cache*2 sql*3 q worker*6 ext*6|client>gw gw>ws gw>app ws>cache ws>sql app>cache app>sql app>q q>worker worker>ext'}];
+let S,ci=0,sel=null,run=true,V={x:0,y:0,k:1},hist=[],fut=[],R={},bl={},trace=null,drawn={};
+const N=i=>S.nodes.find(n=>n.id===i),kd=n=>K[n.k],cap=n=>(n.cap||kd(n)[2])*n.c,fmt=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1000?+(v/1000).toFixed(1)+'k':v<10&&v>0?v.toFixed(1):Math.round(v)+'';
+const nm=n=>n.name||kd(n)[0];
+function parse(s){const[a,b]=s.split('|');return{nodes:a.split(' ').map(t=>{const[k,c]=t.split('*');return{id:k,k,c:+c||1,x:0,y:0}}),edges:b.split(' ').map(t=>{const[a,b]=t.split('>');return{a,b}})}}
+function topo(){const st={},o=[],bk=new Set,go=n=>{st[n.id]=1;for(const e of S.edges)if(e.a===n.id){const t=N(e.b);if(st[t.id]===1)bk.add(e);else if(!st[t.id])go(t)}st[n.id]=2;o.unshift(n)};[...S.nodes].sort((a,b)=>(b.k==='client')-(a.k==='client')).forEach(n=>st[n.id]||go(n));return[o,bk]}
+function tidy(){const[o,bk]=topo(),L={},rows={};o.forEach(n=>L[n.id]??=0);for(const n of o)for(const e of S.edges)if(e.a===n.id&&!bk.has(e))L[e.b]=Math.max(L[e.b],L[n.id]+1);for(const n of o)(rows[L[n.id]]??=[]).push(n);for(const l in rows)rows[l].forEach((n,i,r)=>{n.x=l*240;n.y=(i-(r.length-1)/2)*105+(l%2?14:0)})}
+/* Steady-state flow model: pushes reads and writes through the graph, then folds latency and success back to the client. */
+function sim(dt){
+ const[o,bk]=topo(),I={},cl=S.nodes.filter(n=>n.k==='client').length;R={n:I,bk,o};
+ for(const n of S.nodes)I[n.id]={r:0,w:0};for(const e of S.edges){e.r=e.w=0;e.as=false}
+ for(const n of o){const i=I[n.id],b=kd(n)[4],hit=HIT[n.k];if(n.k==='client'){i.r=S.rps*S.rd/100/cl;i.w=S.rps/cl-i.r}
+  if(b==='queue'){i.w+=i.r;i.r=0}
+  const tot=i.r+i.w,cp=cap(n);i.t=tot;i.u=n.down?0:tot/cp;i.s=n.down?0:tot>cp?cp/tot:1;let r=i.r*i.s,w=i.w*i.s;i.o=r+w;
+  let T=S.edges.filter(e=>e.a===n.id&&!bk.has(e)).map(e=>({e,n:N(e.b)}));
+  const send=(t,r,w,as)=>{t.e.r=r;t.e.w=w;t.e.as=!!as||ASY.includes(t.n.k);I[t.n.id].r+=r;I[t.n.id].w+=w},take=f=>{const a=T.filter(f);T=T.filter(t=>!a.includes(t));return a},leaf=t=>!S.edges.some(e=>e.a===t.n.id&&!bk.has(e)),each=(a,r,w,as)=>a.forEach(t=>send(t,r/a.length,w/a.length,as)),is=(...k)=>t=>k.includes(t.n.k);
+  each(take(is('mon')),0,0,1);
+  if(b==='queue'){const up=T.filter(t=>!t.n.down),d=up.reduce((s,t)=>s+cap(t.n),0)*.95,out=n.down?0:Math.min(w+(bl[n.id]||0),d);bl[n.id]=Math.max(0,(bl[n.id]||0)+(w-out)*dt);each(up,0,out,1);continue}
+  if(b==='topic'){T.forEach(t=>send(t,0,w,1));continue}
+  if(b==='store'){T.forEach(t=>send(t,0,w,1));continue}
+  if(hit)r*=1-hit;
+  if(b!=='cache'){const c=take(is('cache')),up=c.filter(t=>!t.n.down);if(up.length&&r>0){each(up,r,0);r*=up.every(leaf)?1-HIT.cache:0}}
+  if(b==='route'||b==='cache'){
+   take(t=>t.n.k==='auth'||t.n.k==='rl'&&leaf(t)).forEach(t=>send(t,r,w));take(t=>t.n.k==='dns'&&leaf(t)).forEach(t=>send(t,r*.05,w*.05));
+   if(n.k==='client'||n.k==='dns'){const c=take(is('cdn'));if(c.length&&T.length){each(c,r*.5,0);r*=.5}else T.push(...c)}
+   if(n.k==='cdn'){const c=take(is('blob'));if(c.length&&T.length){each(c,r/3,0);r*=2/3}else T.push(...c)}
+   if(n.k==='lb'||n.k==='gw'){const up=T.filter(t=>!t.n.down);if(up.length)T=up}
+   if(!T.length&&['lb','gw','waf'].includes(n.k))i.dead=1;each(T,r,w)
+  }else{
+   const db=T.some(is('sql','nosql','rep')),se=take(is('search')),bo=take(is('blob'));if(se.length){const f=db?.2:1;each(se,r*f,0);r*=1-f}
+   if(bo.length){const f=db?.1:1;each(bo,r*f,w*f);r*=1-f;w*=1-f}
+   const rp=take(is('rep')),p=take(is('sql','nosql'));if(rp.length)each(rp,r,p.length?0:w);each(p,rp.length?0:r,w);
+   r=i.r*i.s;w=i.w*i.s;
+   T.forEach(t=>is('q','topic','dw','ext')(t)?send(t,0,w):is('notif')(t)?send(t,0,w*.2,1):send(t,r,w))}
+ }
+ for(const n of[...o].reverse()){const i=I[n.id];i.l=kd(n)[3]/(1-Math.min(i.u,.95));let f=0;const b=kd(n)[4];if(b!=='queue'&&b!=='topic'&&b!=='store')for(const e of S.edges)if(e.a===n.id&&!e.as&&i.o>0&&e.r+e.w>0){const p=(e.r+e.w)/i.o,t=I[e.b];i.l+=p*t.l;f+=p*(1-t.ok)}i.ok=i.dead?0:i.s*Math.max(0,1-f);if(!i.t)i.ok=n.down?0:1}
+ const c=S.nodes.filter(n=>n.k==='client'),live=c.filter(n=>S.edges.some(e=>e.a===n.id&&!bk.has(e)));
+ R.live=live.length>0;R.ok=c.length?c.reduce((s,n)=>s+(live.includes(n)?I[n.id].ok:0),0)/c.length:0;R.ms=live.length?live.reduce((s,n)=>s+I[n.id].l,0)/live.length:0}
+const W=164,H=58;
+function geo(e){const a=N(e.a),b=N(e.b),dx=b.x-a.x,dy=b.y-a.y;if(Math.abs(dx)>W*.9||Math.abs(dy)<H){const s=dx<0?-1:1,x=a.x+s*W/2,X=b.x-s*(W/2+3),m=Math.max(25,Math.abs(X-x)/2)*s,u=Math.abs(dx)>320&&Math.abs(dy)<60?-75:0;return`M${x} ${a.y}C${x+m*(u?.4:1)} ${a.y+u} ${X-m*(u?.4:1)} ${b.y+u} ${X} ${b.y}`}const s=dy<0?-1:1,y=a.y+s*H/2,Y=b.y-s*(H/2+3),m=Math.max(15,Math.abs(Y-y)/2)*s;return`M${a.x} ${y}C${a.x} ${y+m} ${b.x} ${Y-m} ${b.x} ${Y}`}
+function draw(){
+ $('es').innerHTML=S.edges.map((e,i)=>`<path class="e" id="e${i}" d="${geo(e)}" marker-end="url(#ar)"/><path class="hit" data-e="${i}" d="${geo(e)}"/><text class="et" id="t${i}"></text>`).join('');
+ $('ns').innerHTML=S.nodes.map(n=>`<g class="n" data-n="${n.id}" id="n-${n.id}" tabindex="0" role="button" aria-label="${esc(nm(n))}" transform="translate(${n.x-W/2} ${n.y-H/2})"><rect class="b" width="${W}" height="${H}" rx="8"/><g transform="translate(8 10)"><path class="ic" d="${kd(n)[5]}"/></g><text x="38" y="23">${esc(nm(n).slice(0,14))}${nm(n).length>14?'…':''}</text><text class="s" x="38" y="41"></text><rect class="l" x="8" y="49" height="4" rx="2" width="0" fill="var(--ok)"/><circle class="port" cx="${W}" cy="${H/2}" r="8" data-p="${n.id}"/></g>`).join('');
+ drawn=S.edges.map((e,i)=>{const p=$('e'+i),L=p.getTotalLength(),m=p.getPointAtLength(L*.5),t=$('t'+i);t.setAttribute('x',m.x);t.setAttribute('y',m.y-7);return{p,L,e}});marks();live()}
+function marks(){S.nodes.forEach(n=>$('n-'+n.id).classList.toggle('sel',sel===n));S.edges.forEach((e,i)=>$('e'+i).classList.toggle('sel',sel===e))}
+function live(){
+ S.nodes.forEach(n=>{const i=R.n[n.id],g=$('n-'+n.id);if(!g||!i)return;const hot=n.down||i.u>1||i.dead,q=bl[n.id]>1;g.classList.toggle('hot',!!hot);g.classList.toggle('down',!!n.down);
+  g.querySelector('.s').textContent=n.down?'Down':i.dead?'No target':q?fmt(bl[n.id])+' waiting':n.k==='client'?fmt(i.t)+'/s':(n.c>1?'×'+n.c+' · ':'')+(i.t?Math.round(i.u*100)+'% load':'idle');
+  const l=g.querySelector('.l');l.setAttribute('width',n.k==='client'?0:Math.min(1,i.u)*(W-16));l.setAttribute('fill',i.u>.8?'var(--hot)':'var(--ok)')});
+ S.edges.forEach((e,i)=>{const t=$('t'+i);if(!t)return;t.textContent=R.bk.has(e)?'loop, ignored':e.r+e.w?fmt(e.r+e.w)+'/s':'';$('e'+i).classList.toggle('as',e.as)});
+ const h=S.nodes.filter(n=>n.k!=='client').sort((a,b)=>R.n[b.id].u-R.n[a.id].u)[0],st=(b,l,x)=>`<span class="${x?'bad':''}"><b>${b}</b>${l}</span>`;
+ $('stats').innerHTML=R.live?st((R.ok*100).toFixed(R.ok>.999||!R.ok?0:1)+'%','succeed',R.ok<.99)+st(fmt(S.rps*R.ok)+'/s','served')+st(Math.round(R.ms)+' ms','average response')+(h?st(Math.round(R.n[h.id].u*100)+'%','busiest: '+esc(nm(h)),R.n[h.id].u>1):''):st('No traffic','connect a client to start',1);review()}
+const say=(a,b,e)=>{const A=`<b>${esc(nm(a))}</b>`,B=`<b>${esc(nm(b))}</b>`;if(R.bk.has(e))return`${A} points back to ${B}. This closes a loop, so the simulator ignores it. Replies already return along the forward arrow.`;
+ if(kd(a)[4]==='store')return b.k==='rep'?`${A} copies every write to ${B} in the background.`:`${A} streams its changes to ${B} in the background, so the two stay in sync.`;
+ if(a.k==='q')return`${B} pulls jobs from ${A} when it has room. A burst waits in the queue and is not lost.`;if(a.k==='topic')return`${A} delivers its own copy of each event to ${B}.`;
+ if(a.k==='cdn')return`On a miss, ${A} fetches the content from ${B}, then keeps a copy.`;if(a.k==='cache')return`On a miss, ${A} loads the data from ${B}.`;
+ if(a.k==='client'&&DATA.slice(0,3).includes(b.k))return`${A} talks straight to ${B}, which exposes your data. Put a service between them.`;
+ const m={dns:`${A} looks up the address through ${B}.`,cdn:`${A} asks ${B} for static content. About 80% of those reads are answered there.`,waf:`${A} sends requests through ${B}, which drops malicious ones.`,lb:`${A} sends requests to ${B}, which picks a healthy server.`,gw:`${A} calls ${B}, which routes to the right service.`,rl:`${A} passes ${B}, which rejects anything over the limit with a 429.`,auth:`${A} asks ${B} to verify the user before going on.`,cache:`${A} checks ${B} first. About 85% of reads are found there and skip the database.`,sql:`${A} writes to ${B}, and reads from it when no cache or replica has the answer.`,nosql:`${A} reads and writes records by key in ${B}.`,rep:`${A} sends reads to ${B}, which leaves the primary free for writes.`,search:`${A} sends search queries to ${B}.`,blob:`${A} stores and fetches files in ${B}.`,dw:`${A} sends events to ${B} for analytics.`,q:`${A} drops slow work into ${B} and replies without waiting for it.`,topic:`${A} publishes an event to ${B} and moves on.`,notif:`${A} asks ${B} to alert users, without waiting.`,ext:`${A} calls ${B} and waits for an outside answer, so its delays become yours.`,mon:`${A} reports metrics and logs to ${B}.`,ws:`${A} opens a lasting connection to ${B} for live updates.`};
+ return a.k==='lb'?`${A} forwards requests to ${B}${b.c>1?`, shared over ${b.c} instances`:''}.`:m[b.k]||`${A} calls ${B} and waits for its reply.`};
+function explain(){const[o,bk]=[R.o,R.bk],es=[...S.edges].sort((x,y)=>o.indexOf(N(x.a))-o.indexOf(N(y.a))),has=k=>S.nodes.some(n=>n.k===k),j=[];
+ if(has('cdn')||has('cache'))j.push('caching to keep reads fast');if(has('lb'))j.push('load balancing to spread traffic');if(has('q')||has('topic'))j.push('background messaging for slow work');if(has('rep'))j.push('replication to scale reads');
+ $('sum').textContent=!S.nodes.length?'The canvas is empty. Add a client and a server to begin.':!S.edges.length?'Your components are not connected yet. Drag from a blue dot to draw the first arrow.':`This design has ${S.nodes.length} components and ${S.edges.length} arrows.${j.length?' It uses '+j.join(', ').replace(/, ([^,]*)$/,' and $1')+'.':''} Requests follow the solid arrows and replies return the same way. Dashed arrows run in the background.`;
+ $('flow').innerHTML=es.map(e=>`<li>${say(N(e.a),N(e.b),e)}</li>`).join('');$('roles').innerHTML=[...new Set(S.nodes.map(n=>n.k))].map(k=>`<li><b>${K[k][0]}</b>: ${K[k][6]}</li>`).join('')||'<li>Added components are described here.</li>'}
+function review(){const x=[],g=[],ks=S.nodes.map(n=>n.k),has=(...k)=>k.some(v=>ks.includes(v)),linked=n=>S.edges.some(e=>e.a===n.id||e.b===n.id);
+ for(const n of S.nodes){const i=R.n[n.id],m=esc(nm(n));if(n.down)x.push(`${m} is down.`+(n.k==='cache'?' Every read now falls through to the database.':''));else if(i.u>1)x.push(`${m} is overloaded: ${fmt(i.t)}/s against a capacity of ${fmt(cap(n))}/s. Add instances or reduce its load.`);
+  if(i.dead)x.push(`${m} has nowhere to send requests.`);if(!linked(n))g.push(`${m} is not connected.`);if(n.k==='q'&&bl[n.id]>1)x.push(`${m} is filling up. Add more workers.`);
+  if(n.c===1&&i.t&&!n.down&&!MGD.includes(n.k)&&n.k!=='rep'&&S.nodes.filter(m=>m.k===n.k).length<2)g.push(`${m} is a single point of failure. Run at least two instances.`)}
+ if(S.edges.some(e=>N(e.a).k==='client'&&DATA.slice(0,3).includes(N(e.b).k)))x.push('A client connects directly to a database.');
+ if(has('client')&&R.live){if(has('sql','nosql')&&!has('cache')&&S.rd>=60)g.push('Most traffic is reads. A cache would take load off the database.');if(has('app','web')&&!has('lb','gw'))g.push('Add a load balancer so you can run several servers.');if(!has('mon'))g.push('Add monitoring so you notice failures early.')}
+ const h=x.map(t=>`<li class="x">${t}</li>`).concat(g.map(t=>`<li>${t}</li>`)).join('')||'<li>No problems found at this traffic level. Try raising the traffic or taking a component down.</li>';if($('rev')._h!==h)$('rev').innerHTML=$('rev')._h=h;
+ const c=C[ci];$('chs').hidden=!c.need;if(c.need)$('chk').innerHTML=c.need.map(([k,t])=>[k.split(' ').some(k=>S.nodes.some(n=>n.k===k&&R.n[n.id].t>0)),t]).concat([[S.rps>=c.rps*.99&&R.ok>=.99,`At least 99% succeed at ${fmt(c.rps)}/s`],[R.live&&R.ok>.5&&R.ms<=c.ms,`Average response under ${c.ms} ms`]]).map(([y,t])=>`<li class="${y?'y':''}">${t}${y?' (done)':''}</li>`).join('')}
+function insp(){const n=sel,E=$('insp');if(!n)return E.innerHTML='<span>Select a component or arrow to edit it. Click a component on the list to add it, or drag it onto the canvas.</span>';
+ if(n.a){E.innerHTML=`<b>${esc(nm(N(n.a)))} to ${esc(nm(N(n.b)))}</b><button id="i-rev">Reverse</button><button id="i-del">Delete arrow</button>`;$('i-rev').onclick=()=>edit(()=>{if(!S.edges.some(e=>e.a===n.b&&e.b===n.a))[n.a,n.b]=[n.b,n.a]})}
+ else{E.innerHTML=`<label>Name <input class="in" id="i-name" value="${esc(nm(n))}"></label>${n.k==='client'?'':`<label>Instances <input class="in" type="number" min="1" max="999" id="i-c" value="${n.c}"></label><label>Capacity each, per second <input class="in" type="number" min="1" id="i-cap" style="width:110px" value="${n.cap||kd(n)[2]}"></label><button id="i-dn">${n.down?'Bring back up':'Take down'}</button>`}<select id="i-to" aria-label="Connect to"><option value="">Connect to…</option>${S.nodes.filter(m=>m!==n).map(m=>`<option value="${m.id}">${esc(nm(m))}</option>`).join('')}</select><button id="i-del">Delete</button>`;
+  const ch=(id,f)=>{if($(id))$(id).onchange=e=>edit(()=>f(e.target.value))};ch('i-name',v=>n.name=v.trim().slice(0,40));ch('i-c',v=>n.c=Math.min(999,Math.max(1,v|0)));ch('i-cap',v=>n.cap=Math.max(1,+v||kd(n)[2]));ch('i-to',v=>v&&link(n.id,v));if($('i-dn'))$('i-dn').onclick=()=>edit(()=>n.down=!n.down)}
+ $('i-del').onclick=del}
+const snap=()=>JSON.stringify({nodes:S.nodes,edges:S.edges.map(({a,b})=>({a,b})),rps:S.rps,rd:S.rd}),store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{}};
+function save(){store('sd-'+ci,snap());store('sd-ci',ci)}
+function edit(f){const h=snap();f();if(snap()!==h){hist.push(h);if(hist.length>80)hist.shift();fut=[]}all()}
+function all(){trace=null;$('log').innerHTML='';sim(0);draw();explain();insp();$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;
+ $('rps').value=Math.log10(S.rps);$('rd').value=S.rd;$('rpsv').textContent=fmt(S.rps)+'/s';$('rdv').textContent=S.rd+'%';save()}
+function swap(a,b){if(!a.length)return;b.push(snap());S=JSON.parse(a.pop());sel=null;all()}
+function del(){if(!sel)return;const s=sel;sel=null;edit(()=>{if(s.a)S.edges=S.edges.filter(e=>e!==s);else{S.nodes=S.nodes.filter(n=>n!==s);S.edges=S.edges.filter(e=>e.a!==s.id&&e.b!==s.id)}})}
+function link(a,b){if(a!==b&&!S.edges.some(e=>e.a===a&&e.b===b))S.edges.push({a,b})}
+function add(k,x,y){edit(()=>{let i=1;while(N(k+i))i++;const c=S.nodes.filter(n=>n.k===k).length;if(x===undefined){const r=$('cv').getBoundingClientRect();x=(r.width/2-V.x)/V.k;y=(r.height/2-V.y)/V.k;while(S.nodes.some(n=>Math.abs(n.x-x)<W&&Math.abs(n.y-y)<H+10))y+=H+22}sel={id:k+i,k,c:1,x,y,name:c?K[k][0]+' '+(c+1):''};S.nodes.push(sel)});seen()}
+function view(){$('vp').setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`)}
+function fit(){const r=$('cv').getBoundingClientRect();if(!S.nodes.length){V={x:r.width/2,y:r.height/2,k:1};return view()}const X=S.nodes.map(n=>n.x),Y=S.nodes.map(n=>n.y),a=Math.min(...X)-W/2-24,b=Math.max(...X)+W/2+24,c=Math.min(...Y)-60,d=Math.max(...Y)+60;V.k=Math.min(1.25,r.width/(b-a),r.height/(d-c));V.x=(r.width-(a+b)*V.k)/2;V.y=(r.height-(c+d)*V.k)/2;view()}
+function seen(){const r=$('cv').getBoundingClientRect();if(S.nodes.some(n=>{const x=n.x*V.k+V.x,y=n.y*V.k+V.y;return x<0||y<0||x>r.width||y>r.height}))fit()}
+function load(i,sol){ci=i;const c=C[i];let s;sel=null;bl={};if(!sol){hist=[];fut=[];try{s=JSON.parse(store('sd-'+i))}catch{}}
+ if(s?.nodes)S=s;else{S=sol||!c.need?parse(c.s):{nodes:[{id:'client',k:'client',c:1,x:0,y:0}],edges:[]};S.rps=c.rps;S.rd=c.rd;tidy()}$('ch').value=i;$('brief').textContent=c.b;$('sol').hidden=!c.need;all();fit()}
+/* One request, followed hop by hop */
+function mkTrace(op){const st=[],rnd=(a,f)=>{let s=a.reduce((s,e)=>s+f(e),0)*Math.random();return a.find(e=>(s-=f(e))<=0)||a[0]};let ms=0;
+ const go=(n,op)=>{const i=R.n[n.id],b=kd(n)[4],m=nm(n),p=t=>st.push({t});if(n.down){p(`${m} is down. The request fails here.`);return 0}if(Math.random()>i.s){p(`${m} is overloaded and rejects the request.`);return 0}
+  if(op==='r'&&HIT[n.k]){const h=Math.random()<HIT[n.k];p(`${m}: ${h?'hit, the data is here':'miss'}.`);if(h)return 2}if(i.dead){p(`${m} has nowhere to send it.`);return 0}
+  let es=S.edges.filter(e=>e.a===n.id&&e[op]>0),hit=0;const hop=(e,o=op)=>{const t=N(e.b),d=kd(t)[3]*(1/(1-Math.min(R.n[t.id].u,.95)));if(!e.as)ms+=d;st.push({e,t:`${m} → ${nm(t)}${e.as?' (background)':`, about ${Math.max(1,Math.round(d))} ms`}`});const r=go(t,kd(t)[4]==='queue'?'w':o);if(!e.as)st.push({e,back:1});return e.as?1:r};
+  const first=es.filter(e=>['auth','cache','rl','dns'].includes(N(e.b).k)&&(N(e.b).k==='cache'||b==='route')&&(N(e.b).k!=='dns'||es.length>1)&&(N(e.b).k!=='rl'||!S.edges.some(x=>x.a===e.b)));es=es.filter(e=>!first.includes(e));
+  const ca=first.filter(e=>N(e.b).k==='cache');for(const e of first)if(!ca.includes(e)&&!hop(e))return 0;if(ca.length&&hop(rnd(ca,e=>e[op]))===2)hit=1;
+  if(b==='route'||b==='cache'||b==='queue')return es.length&&!hit?hop(rnd(es,e=>e[op])):1;
+  const db=es.filter(e=>DATA.includes(N(e.b).k)&&b!=='store'),ot=es.filter(e=>!db.includes(e));if(db.length&&!hit&&!hop(rnd(db,e=>e[op])))return 0;for(const e of ot)if(!hop(e))return 0;return 1};
+ const c=S.nodes.find(n=>n.k==='client');if(!c||!R.live)return $('log').innerHTML='<li>Connect a client first.</li>';const ok=go(c,op);st.push({t:ok?`Done. The client gets its reply after about ${Math.round(ms+30)} ms.`:'The client gets an error.'});$('log').innerHTML='';trace={st,i:-1,p:1}}
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,D=$('dots');let last=performance.now(),acc=0,ph=0;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(run){acc+=dt;if(acc>.5){sim(acc);live();acc=0}ph+=dt}
+ let h='';const dot=(d,p,r,c,o)=>{const q=d.p.getPointAtLength(d.L*p);h+=`<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="${c}" opacity="${o}"/>`};
+ if(trace){trace.p+=still?1:dt*1.6;while(trace&&trace.p>=1){trace.i++;const s=trace.st[trace.i];if(!s){trace=null;break}if(s.t){const l=document.createElement('li');l.textContent=s.t;$('log').append(l)}trace.p=s.e?0:.99999}const s=trace?.st[trace.i];if(s?.e){const d=drawn.find(d=>d.e===s.e);if(d)dot(d,s.back?1-trace.p:trace.p,9,'var(--hot)',1)}}
+ else if(run&&!still)for(const d of drawn){const f=d.e.r+d.e.w;if(!f)continue;const c=Math.min(5,1+Math.floor(Math.log10(f+1))),bad=R.n[d.e.b].ok<.99;for(let i=0;i<c;i++){const p=(ph*110/d.L+i/c)%1;dot(d,p,4,bad?'var(--hot)':'var(--ok)',1);if(!d.e.as)dot(d,1-p,2.5,'var(--mut)',.8)}}
+ D.innerHTML=h;requestAnimationFrame(frame)}
+/* Controls */
+const gs=[...new Set(Object.values(K).map(k=>k[1]))];$('pal').innerHTML=gs.map(g=>`<h3>${g}</h3>`+Object.entries(K).filter(([,k])=>k[1]===g).map(([i,k])=>`<button data-k="${i}" title="${k[6]}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${k[5]}"/></svg>${k[0]}</button>`).join('')).join('');
+$('pal').querySelectorAll('button').forEach(b=>{b.draggable=true;b.onclick=()=>add(b.dataset.k);b.ondragstart=e=>e.dataTransfer.setData('text/plain',b.dataset.k)});
+$('ch').innerHTML=C.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');$('ch').onchange=e=>load(+e.target.value);
+const cv=$('cv'),pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-V.x)/V.k,y:(e.clientY-r.top-V.y)/V.k}};
+cv.ondragover=e=>e.preventDefault();cv.ondrop=e=>{e.preventDefault();const k=e.dataTransfer.getData('text/plain'),p=pt(e);if(Object.hasOwn(K,k))add(k,p.x,p.y)};
+let g=null;cv.onpointerdown=e=>{if(e.button||g)return;const t=e.target,p=pt(e),o=t.closest('[data-n]');cv.setPointerCapture(e.pointerId);g=t.dataset.p?{l:N(t.dataset.p)}:o?{n:N(o.dataset.n),h:snap(),dx:N(o.dataset.n).x-p.x,dy:N(o.dataset.n).y-p.y}:{v:{...V},x:e.clientX,y:e.clientY};if(!g.l){sel=g.n||(t.dataset.e?S.edges[t.dataset.e]:null);marks();insp()}};
+cv.onpointermove=e=>{if(!g)return;const p=pt(e);if(g.l)$('tmp').setAttribute('d',`M${g.l.x+W/2} ${g.l.y}L${p.x} ${p.y}`);else if(g.n){const x=p.x+g.dx,y=p.y+g.dy;if(g.m||Math.hypot(x-g.n.x,y-g.n.y)>3){g.m=1;g.n.x=x;g.n.y=y;draw()}}else{V.x=g.v.x+e.clientX-g.x;V.y=g.v.y+e.clientY-g.y;view()}};
+cv.onpointerup=cv.onpointercancel=e=>{if(!g)return;const q=g;g=null;$('tmp').removeAttribute('d');if(q.l&&e.type==='pointerup'){const p=pt(e),t=S.nodes.find(n=>Math.abs(n.x-p.x)<W/2+10&&Math.abs(n.y-p.y)<H/2+10&&n!==q.l);if(t)edit(()=>link(q.l.id,t.id))}else if(q.m){hist.push(q.h);fut=[];$('undo').disabled=false;$('redo').disabled=true;save()}};
+cv.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const p=pt(e),r=cv.getBoundingClientRect();V.k=Math.min(2.5,Math.max(.25,V.k*Math.exp(-e.deltaY*.003)));V.x=e.clientX-r.left-p.x*V.k;V.y=e.clientY-r.top-p.y*V.k;view()},{passive:false});
+cv.addEventListener('keydown',e=>{const o=e.target.closest('[data-n]');if(o&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel=N(o.dataset.n);marks();insp()}});
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='Delete'||e.key==='Backspace')del();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?swap(fut,hist):swap(hist,fut)}});
+const rl=()=>$('run').textContent=run?'Pause':'Run';$('run').onclick=()=>{run=!run;rl()};rl();
+$('rps').oninput=e=>{S.rps=Math.round(10**e.target.value);$('rpsv').textContent=fmt(S.rps)+'/s';sim(0);live();save()};$('rd').oninput=e=>{S.rd=+e.target.value;$('rdv').textContent=S.rd+'%';sim(0);live();save()};
+$('tr').onclick=()=>mkTrace('r');$('tw').onclick=()=>mkTrace('w');$('undo').onclick=()=>swap(hist,fut);$('redo').onclick=()=>swap(fut,hist);const zm=f=>{const r=cv.getBoundingClientRect(),k=Math.min(2.5,Math.max(.25,V.k*f)),q=k/V.k;V={x:r.width/2-(r.width/2-V.x)*q,y:r.height/2-(r.height/2-V.y)*q,k};view()};$('zi').onclick=()=>zm(1.3);$('zo').onclick=()=>zm(1/1.3);$('tidy').onclick=()=>{edit(tidy);fit()};
+$('sol').onclick=()=>{const h=snap();load(ci,1);hist.push(h);fut=[];$('undo').disabled=false};$('clr').onclick=()=>{sel=null;edit(()=>{S.nodes=[];S.edges=[]});fit()};
+const ro=new ResizeObserver(fit);load(Math.min(C.length-1,+store('sd-ci')||0));ro.observe(cv);requestAnimationFrame(frame);
+}
+</script></body></html>
